@@ -1,0 +1,55 @@
+networks:
+  monitoring-net:
+    external: true
+
+volumes:
+  prometheus-data:
+    name: prometheus-data
+  grafana-data:
+    name: grafana-data
+
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: ${PROMETHEUS_CONTAINER}
+    restart: always
+    env_file:
+      - .env
+    networks:
+      - monitoring-net
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+    depends_on:
+      - node-exporter
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: ${NODE_EXPORTER_CONTAINER}
+    restart: always
+    env_file:
+      - .env
+    networks:
+      - monitoring-net
+    expose:
+      - ${NODE_EXPORTER_PORT}
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+
+  grafana:
+    image: grafana/grafana
+    container_name: ${GRAFANA_CONTAINER}
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "${GRAFANA_PORT}:3000"
+    volumes:
+      - ./config/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
+      - ./config/dashboard.yaml:/etc/grafana/provisioning/dashboards/dashboard.yaml
+      - ./config/dashboard.json:/var/lib/grafana/dashboards/dashboard.json
+    networks:
+      - monitoring-net
+    depends_on:
+      - prometheus
